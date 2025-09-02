@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Smart Career Coach</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body class="bg-gray-50">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState } = React;
+
+    function App() {
+      const [resume, setResume] = useState("");
+      const [linkedin, setLinkedin] = useState("");
+      const [jobDesc, setJobDesc] = useState("");
+      const [analysis, setAnalysis] = useState(null);
+      const [coverLetter, setCoverLetter] = useState("");
+      const [interviewQ, setInterviewQ] = useState([]);
+      const [userAnswer, setUserAnswer] = useState("");
+
+      const analyze = () => {
+        setAnalysis({
+          match: "78%",
+          strengths: ["Leadership", "Teamwork", "Problem-solving"],
+          gaps: ["Cloud computing", "Data visualization"]
+        });
+      };
+
+      const generateCoverLetter = () => {
+        setCoverLetter(
+          "Dear Hiring Manager,\n\nI am excited to apply for this role. My experience in leadership and problem-solving makes me a strong candidate. I look forward to contributing to your team.\n\nSincerely,\n[Your Name]"
+        );
+      };
+
+      const generateInterviewQ = () => {
+        setInterviewQ([
+          "Tell me about yourself.",
+          "Why are you interested in this role?",
+          "Describe a challenge you faced and how you solved it."
+        ]);
+      };
+
+      return (
+        <div className="max-w-4xl mx-auto p-6">
+          <h1 className="text-3xl font-bold text-center mb-6">💼 AI Smart Career Coach</h1>
+          
+          <div className="bg-white shadow-md rounded-xl p-6 mb-6">
+            <h2 className="text-xl font-semibold mb-2">Upload Resume / LinkedIn</h2>
+            <textarea
+              className="w-full p-2 border rounded mb-3"
+              placeholder="Paste your resume here..."
+              value={resume}
+              onChange={(e) => setResume(e.target.value)}
+            />
+            <input
+              type="text"
+              className="w-full p-2 border rounded mb-3"
+              placeholder="LinkedIn profile link"
+              value={linkedin}
+              onChange={(e) => setLinkedin(e.target.value)}
+            />
+            <textarea
+              className="w-full p-2 border rounded mb-3"
+              placeholder="Paste job description..."
+              value={jobDesc}
+              onChange={(e) => setJobDesc(e.target.value)}
+            />
+            <button
+              onClick={analyze}
+              className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
+            >
+              Analyze Match
+            </button>
+          </div>
+
+          {analysis && (
+            <div className="bg-white shadow-md rounded-xl p-6 mb-6">
+              <h2 className="text-xl font-semibold mb-2">📊 Match Analysis</h2>
+              <p>Match Score: <span className="font-bold">{analysis.match}</span></p>
+              <p><strong>Strengths:</strong> {analysis.strengths.join(", ")}</p>
+              <p><strong>Gaps:</strong> {analysis.gaps.join(", ")}</p>
+            </div>
+          )}
+
+          <div className="bg-white shadow-md rounded-xl p-6 mb-6">
+            <h2 className="text-xl font-semibold mb-2">✍ Resume & Cover Letter</h2>
+            <button
+              onClick={generateCoverLetter}
+              className="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700"
+            >
+              Generate Cover Letter
+            </button>
+            {coverLetter && (
+              <pre className="whitespace-pre-wrap bg-gray-100 p-3 rounded mt-3">{coverLetter}</pre>
+            )}
+          </div>
+
+          <div className="bg-white shadow-md rounded-xl p-6">
+            <h2 className="text-xl font-semibold mb-2">🤖 Mock Interview</h2>
+            <button
+              onClick={generateInterviewQ}
+              className="bg-purple-600 text-white px-4 py-2 rounded hover:bg-purple-700"
+            >
+              Start Interview
+            </button>
+            {interviewQ.length > 0 && (
+              <div className="mt-3">
+                {interviewQ.map((q, i) => (
+                  <p key={i} className="mb-2">Q{i+1}: {q}</p>
+                ))}
+                <textarea
+                  className="w-full p-2 border rounded mb-2"
+                  placeholder="Type your answer..."
+                  value={userAnswer}
+                  onChange={(e) => setUserAnswer(e.target.value)}
+                />
+                <button className="bg-gray-700 text-white px-4 py-2 rounded hover:bg-gray-800">
+                  Submit Answer
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
+</body>
+</html>
