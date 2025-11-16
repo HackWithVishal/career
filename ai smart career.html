@@ -13,7 +13,216 @@
   <div id="root"></div>
 
   <script type="text/babel">
-    const { useState } = React;
+    const { useMemo, useState } = React;
+
+    const SKILL_KEYWORDS = [
+      "javascript","typescript","python","java","c++","c#","ruby","go","react","node","express",
+      "aws","azure","gcp","cloud","docker","kubernetes","sql","nosql","mongodb","postgres","mysql",
+      "data analysis","machine learning","ai","nlp","deep learning","pandas","numpy","tensorflow","pytorch",
+      "leadership","project management","agile","scrum","communication","teamwork","problem solving",
+      "product management","ui","ux","design","figma","marketing","sales","copywriting","customer support",
+      "excel","power bi","tableau","data visualization","stakeholder management","strategic planning","mentoring"
+    ];
+
+    const QUESTION_LIBRARY = {
+      general: [
+        "Walk me through your background and how it led you here.",
+        "What accomplishment are you most proud of and why?",
+        "Describe a challenge you faced and how you navigated it."
+      ],
+      leadership: [
+        "Tell me about a time you led a team through a difficult change.",
+        "How do you motivate teammates who are struggling?"
+      ],
+      communication: [
+        "Share an example of explaining a complex idea to a non-expert.",
+        "Describe a time miscommunication happened and how you fixed it."
+      ],
+      problemSolving: [
+        "Walk me through your process for diagnosing root causes.",
+        "Tell me about a time you solved an ambiguous problem."
+      ],
+      cloud: [
+        "Explain a cloud architecture you designed or maintained.",
+        "How do you ensure reliability and security in cloud deployments?"
+      ],
+      data: [
+        "Describe how you turn raw data into actionable insights.",
+        "Tell me about a dashboard or analysis you delivered and its impact."
+      ],
+      engineering: [
+        "How do you ensure code quality and maintainability across releases?",
+        "Describe a system you built that needed to scale." 
+      ],
+      product: [
+        "How do you prioritise features when stakeholder needs conflict?",
+        "Tell me about a product decision you regret and what you learned."
+      ]
+    };
+
+    const capitalizeWords = (text) =>
+      text
+        .split(" ")
+        .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+        .join(" ");
+
+    const unique = (items) => Array.from(new Set(items));
+
+    const normalise = (text) =>
+      text
+        .toLowerCase()
+        .replace(/[^a-z0-9+\s]/g, " ")
+        .replace(/\s+/g, " ");
+
+    const extractSkills = (text) => {
+      if (!text) return [];
+      const normalised = normalise(text);
+      const singleWords = normalised.split(" ");
+      const keywords = SKILL_KEYWORDS.filter((skill) => {
+        if (skill.includes(" ")) {
+          return normalised.includes(skill);
+        }
+        return singleWords.includes(skill);
+      });
+      return unique(keywords);
+    };
+
+    const detectHighlights = (text) => {
+      if (!text) return [];
+      const lines = text
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean);
+      const bullets = lines.filter((line) => /^[•*-]/.test(line));
+      const sentences = bullets.length > 0 ? bullets : lines;
+      return unique(sentences).slice(0, 3);
+    };
+
+    const inferName = (resumeText) => {
+      if (!resumeText) return "[Your Name]";
+      const lines = resumeText
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter((line) => line.length > 0 && !/resume|curriculum vitae/i.test(line));
+      const candidate = lines[0] || "";
+      const words = candidate.split(" ").filter((word) => word.length > 1);
+      if (words.length >= 2 && words.length <= 5) {
+        return words
+          .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+          .join(" ");
+      }
+      return "[Your Name]";
+    };
+
+    const inferJobTitle = (jobDesc) => {
+      if (!jobDesc) return "the role";
+      const matches = jobDesc.match(/(title|position|role)[:\-\s]+([A-Za-z0-9 ,]+)/i);
+      if (matches && matches[2]) {
+        return matches[2].split(/\r?\n/)[0].trim();
+      }
+      const firstLine = jobDesc.split(/\r?\n/).find((line) => line.trim().length > 0) || "";
+      return firstLine.length > 4 ? firstLine.trim() : "the role";
+    };
+
+    const inferCompany = (jobDesc) => {
+      if (!jobDesc) return "your team";
+      const companyRegex = /company[:\s]+([A-Za-z0-9 &]+)/i;
+      const match = jobDesc.match(companyRegex);
+      if (match && match[1]) return match[1].trim();
+      const atMatch = jobDesc.match(/at\s+([A-Z][A-Za-z0-9 &]+)/);
+      if (atMatch && atMatch[1]) return atMatch[1].trim();
+      return "your team";
+    };
+
+    const describeMatch = (score) => {
+      if (score >= 85) return "Excellent alignment";
+      if (score >= 70) return "Strong alignment";
+      if (score >= 55) return "Moderate alignment";
+      return "Foundation established";
+    };
+
+    const buildContext = ({ resume, jobDesc }) => {
+      const resumeSkills = extractSkills(resume);
+      const jobSkills = extractSkills(jobDesc);
+      const overlap = resumeSkills.filter((skill) => jobSkills.includes(skill));
+      const gaps = jobSkills.filter((skill) => !resumeSkills.includes(skill));
+      const matchScore = jobSkills.length
+        ? Math.round((overlap.length / jobSkills.length) * 100)
+        : resumeSkills.length > 0
+        ? 65
+        : 30;
+      return {
+        resumeSkills,
+        jobSkills,
+        overlap,
+        gaps,
+        matchScore,
+        highlights: detectHighlights(resume),
+        name: inferName(resume),
+        jobTitle: capitalizeWords(inferJobTitle(jobDesc)),
+        company: inferCompany(jobDesc)
+      };
+    };
+
+    const buildRecommendations = ({ overlap, gaps, jobSkills }) => {
+      const recommendations = [];
+      if (gaps.length > 0) {
+        recommendations.push(
+          `Study or practice: ${gaps.slice(0, 3).map(capitalizeWords).join(", ")}.`
+        );
+      }
+      if (overlap.length > 0) {
+        recommendations.push(
+          `Highlight projects showcasing ${overlap.slice(0, 3).map(capitalizeWords).join(", ")}.`
+        );
+      }
+      if (jobSkills.length === 0) {
+        recommendations.push("Job description lacks clear skill keywords—clarify primary priorities.");
+      }
+      return recommendations.length > 0 ? recommendations : ["Clarify career goals and tailor resume summary."];
+    };
+
+    const pickInterviewQuestions = ({ overlap, gaps, jobSkills }) => {
+      const categories = new Set();
+      const jobSkillText = jobSkills.join(" ");
+      const addIf = (keywords, category) => {
+        if (keywords.some((keyword) => jobSkillText.includes(keyword))) {
+          categories.add(category);
+        }
+      };
+      addIf(["leadership","management","mentoring"], "leadership");
+      addIf(["communication","stakeholder","collaboration"], "communication");
+      addIf(["problem","analysis","strategy"], "problemSolving");
+      addIf(["aws","azure","gcp","cloud","docker","kubernetes"], "cloud");
+      addIf(["data","analytics","sql","tableau","bi"], "data");
+      addIf(["javascript","python","java","engineering","development"], "engineering");
+      addIf(["product","roadmap","customer","ux"], "product");
+
+      const selected = new Set(QUESTION_LIBRARY.general.slice(0, 2));
+      categories.forEach((category) => {
+        QUESTION_LIBRARY[category].forEach((question) => {
+          if (selected.size < 6) {
+            selected.add(question);
+          }
+        });
+      });
+
+      gaps.slice(0, 2).forEach((gap) => {
+        const question = `How are you actively developing your ${capitalizeWords(gap)} skills?`;
+        if (selected.size < 6) {
+          selected.add(question);
+        }
+      });
+
+      overlap.slice(0, 2).forEach((strength) => {
+        const question = `Can you share a project where ${capitalizeWords(strength)} made a difference?`;
+        if (selected.size < 6) {
+          selected.add(question);
+        }
+      });
+
+      return Array.from(selected).slice(0, 6);
+    };
 
     function App() {
       const [resume, setResume] = useState("");
@@ -24,26 +233,38 @@
       const [interviewQ, setInterviewQ] = useState([]);
       const [userAnswer, setUserAnswer] = useState("");
 
+      const context = useMemo(() => buildContext({ resume, jobDesc }), [resume, jobDesc]);
+
       const analyze = () => {
+        const recommendations = buildRecommendations(context);
         setAnalysis({
-          match: "78%",
-          strengths: ["Leadership", "Teamwork", "Problem-solving"],
-          gaps: ["Cloud computing", "Data visualization"]
+          match: `${context.matchScore}%`,
+          matchSummary: describeMatch(context.matchScore),
+          strengths: context.overlap.map(capitalizeWords),
+          gaps: context.gaps.map(capitalizeWords),
+          highlights: context.highlights,
+          recommendations
         });
       };
 
       const generateCoverLetter = () => {
-        setCoverLetter(
-          "Dear Hiring Manager,\n\nI am excited to apply for this role. My experience in leadership and problem-solving makes me a strong candidate. I look forward to contributing to your team.\n\nSincerely,\n[Your Name]"
-        );
+        const { name, jobTitle, company, overlap, gaps, highlights } = context;
+        const topStrengths = overlap.slice(0, 3).map(capitalizeWords);
+        const openingHighlight = highlights[0] ||
+          `a track record of delivering measurable impact through ${topStrengths.join(" and ") || "cross-functional collaboration"}`;
+        const focusGap = gaps[0] ? capitalizeWords(gaps[0]) : null;
+        const closing = focusGap
+          ? `I am proactively upskilling in ${focusGap} to accelerate my contribution from day one.`
+          : `I look forward to bringing immediate impact through rapid onboarding and strong stakeholder partnership.`;
+
+        const template = `Dear Hiring Manager,\n\nI am excited to apply for ${jobTitle} at ${capitalizeWords(company)}. My background shows ${openingHighlight}.\n\nIn previous roles, I have demonstrated ${topStrengths.join(", ") || "adaptability, ownership, and continuous learning"}, enabling teams to deliver results faster and more reliably. ${closing}\n\nI welcome the chance to discuss how I can support your goals.\n\nSincerely,\n${name}`;
+
+        setCoverLetter(template);
       };
 
       const generateInterviewQ = () => {
-        setInterviewQ([
-          "Tell me about yourself.",
-          "Why are you interested in this role?",
-          "Describe a challenge you faced and how you solved it."
-        ]);
+        const questions = pickInterviewQuestions(context);
+        setInterviewQ(questions);
       };
 
       return (
